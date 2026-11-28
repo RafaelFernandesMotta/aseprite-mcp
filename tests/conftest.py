@@ -6,7 +6,8 @@ file form a sequence on a module-scoped sprite; files are independent.
 
 Scratch files live under a fixed /tmp path (not pytest's tmp_path) so
 they resolve identically inside the Docker-wrapped Aseprite, which only
-mounts /tmp and /var/folders.
+mounts /tmp and /var/folders. That path is also the ASEPRITE_MCP_ROOT the
+tools are confined to.
 """
 import asyncio
 import os
@@ -21,6 +22,7 @@ import aseprite_mcp.tools  # noqa: F401  (registers all tools)
 from aseprite_mcp.tools import canvas, drawing
 
 BASE = "/tmp/ase-pytest"
+os.environ["ASEPRITE_MCP_ROOT"] = BASE
 
 
 def run(coro):

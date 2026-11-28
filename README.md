@@ -4,6 +4,14 @@ A Python MCP server that gives AI assistants full control over [Aseprite](https:
 
 **123 tools across 18 categories** — canvas, drawing, layers, animation, palettes, effects, slices, tilemaps, exports, visual-feedback/analysis tools, and a raw Lua escape hatch. The tool set is designed so an LLM has everything it needs to produce *good* pixel art, not just primitives: shading ramps with hue shifting, ordered dithering, outlines, retro palette presets with quantization, onion-skin renders, and frame diffing, bounds and lint checks for animation work.
 
+## Configuration
+
+| Variable | Default | Effect |
+|---|---|---|
+| `ASEPRITE_MCP_ROOT` | unset | Folder the tools work in. Required by every tool that takes a file or folder path; relative paths are resolved against it, and paths outside it are not accepted. |
+| `ASEPRITE_MCP_ALLOW_LUA` | off | Set to `1` to enable `run_lua_script`. |
+| `ASEPRITE_MCP_ALLOW_PREVIEW` | off | Set to `1` to enable `start_preview_server` / `stop_preview_server` (serves on `127.0.0.1`). |
+
 ## Examples
 
 ### Cosy room (Opus 5.5)
@@ -351,7 +359,7 @@ Batch-mode equivalents of what a human artist gets from the Aseprite UI.
 
 | Tool | Description |
 |------|-------------|
-| `start_preview_server` / `stop_preview_server` | Serve exported files over local HTTP |
+| `start_preview_server` / `stop_preview_server` | Serve exported files over HTTP on `127.0.0.1` (only with `ASEPRITE_MCP_ALLOW_PREVIEW=1`) |
 | `animation_workflow_guide` | How to animate well: key poses, anticipation, squash and stretch, timing (`character`, `idle`, `environment`) |
 
 The server also sends short pixel-art rules as MCP `instructions` when a client connects (silhouette first, one light direction, clean lines, check each pass), so the model gets them without calling anything.
@@ -360,7 +368,7 @@ The server also sends short pixel-art rules as MCP `instructions` when a client 
 
 | Tool | Description |
 |------|-------------|
-| `run_lua_script` | Execute arbitrary Aseprite Lua ([API docs](https://www.aseprite.org/api/)) in batch mode. The last resort, for what no dedicated tool covers: one script can batch many operations into a single Aseprite launch. Remember to `spr:saveAs(spr.filename)` and `print()` your results. ⚠️ Runs unrestricted code on the host — only pass scripts you trust. |
+| `run_lua_script` | Execute arbitrary Aseprite Lua ([API docs](https://www.aseprite.org/api/)) in batch mode. The last resort, for what no dedicated tool covers: one script can batch many operations into a single Aseprite launch. Remember to `spr:saveAs(spr.filename)` and `print()` your results. ⚠️ Runs unrestricted code on the host — only pass scripts you trust. Registered only with `ASEPRITE_MCP_ALLOW_LUA=1`. |
 
 ## Recommended Workflow for LLMs
 
@@ -414,6 +422,7 @@ If installed, the binary will be at `/opt/steamapps/common/Aseprite/aseprite` an
 - Python 3.13+
 - `uv` package manager
 - Aseprite (set `ASEPRITE_PATH` in `.env` if it is not on your PATH)
+- `ASEPRITE_MCP_ROOT` set to the folder the server may read and write (see [Configuration](#configuration))
 
 An Aseprite run that takes longer than 60 seconds is stopped and reported as an error. Set `ASEPRITE_TIMEOUT_SECONDS` in `.env` to change that limit.
 
@@ -429,7 +438,10 @@ An Aseprite run that takes longer than 60 seconds is stopped and reported as an 
               "run",
               "-m",
               "aseprite_mcp"
-          ]
+          ],
+          "env": {
+              "ASEPRITE_MCP_ROOT": "/path/to/sprites"
+          }
       }
   }
 }

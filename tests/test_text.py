@@ -5,9 +5,10 @@ TrueType tests need something installed, and they skip when nothing is found.
 """
 import json
 import os
+from pathlib import Path
 
 import pytest
-from conftest import ok, run
+from conftest import BASE, ok, run
 from PIL import Image
 
 from aseprite_mcp.core import fonts as fontlib
@@ -24,9 +25,13 @@ CELL_W, CELL_H, ASCENT = 4, 6, 5
 
 
 @pytest.fixture(scope="module")
-def bitmap_font(tmp_path_factory):
-    """A minimal bitmap font directory, returned as a path for `font=`."""
-    directory = tmp_path_factory.mktemp("fixture-font")
+def bitmap_font(base_dir):
+    """A minimal bitmap font directory, returned as a path for `font=`.
+
+    It lives under the scratch root: font paths must be inside ASEPRITE_MCP_ROOT.
+    """
+    directory = Path(BASE) / "fixture-font"
+    directory.mkdir(parents=True, exist_ok=True)
     chars = "ABO"
     sheet = Image.new("RGBA", (CELL_W * len(chars), CELL_H), (0, 0, 0, 0))
     for index, char in enumerate(chars):
@@ -52,7 +57,8 @@ def bitmap_font(tmp_path_factory):
 def _system_truetype():
     for entry in fontlib.available_fonts():
         if entry["kind"] == "truetype":
-            return entry["path"]
+            # By name: a path outside ASEPRITE_MCP_ROOT is rejected.
+            return entry["name"]
     return None
 
 
@@ -127,12 +133,12 @@ def test_unmapped_characters_are_skipped(bitmap_font):
            run(text.measure_text("A", bitmap_font, 1))
 
 
-def test_overrides_replace_a_sheet_glyph(tmp_path, bitmap_font):
+def test_overrides_replace_a_sheet_glyph(bitmap_font):
     """font.json overrides let a caller repair a glyph the sheet gets wrong."""
     spec = json.loads(open(os.path.join(bitmap_font, "font.json")).read())
     spec["overrides"] = {str(ord("A")): {"ascent": ASCENT, "rows": ["####"] * 5}}
-    patched = tmp_path / "patched"
-    patched.mkdir()
+    patched = Path(BASE) / "patched-font"
+    patched.mkdir(exist_ok=True)
     (patched / "sheet.png").write_bytes(open(os.path.join(bitmap_font, "sheet.png"), "rb").read())
     (patched / "font.json").write_text(json.dumps(spec))
 

@@ -2,6 +2,26 @@
 
 from mcp.server.fastmcp import FastMCP
 
+from .core.paths import guard_paths
+
+
+class _GuardedFastMCP(FastMCP):
+    """FastMCP whose tools only accept paths inside ASEPRITE_MCP_ROOT.
+
+    The decorator returns the guarded function, so direct calls (tests) go
+    through the same check as MCP calls.
+    """
+
+    def tool(self, name=None, description=None):
+        register = super().tool(name=name, description=description)
+
+        def decorator(fn):
+            guarded = guard_paths(fn)
+            register(guarded)
+            return guarded
+
+        return decorator
+
 
 INSTRUCTIONS = """\
 Tools for drawing and animating pixel art in Aseprite. Sprites are small (16-64 px; a scene with a \
@@ -29,7 +49,7 @@ mug, leaves grow from their pot.
 Reach for these before writing Lua: draw_rows / read_rows (pixels as text), draw_text (numbers, labels), \
 replace_color / remap_colors_in_cel_range (hit flashes, recolours), export_animation / export_tag (GIF \
 previews, scaled, on a background), compare_frames and get_bounds (did a part move? where is it?). \
-run_lua_script is the last resort.
+run_lua_script (when enabled) is the last resort.
 
 Animate pose to pose: redraw each key pose (anticipation, action, follow-through) on its own frame, \
 with the whole body involved and the feet on one ground line unless airborne. copy_frame, \
@@ -39,7 +59,7 @@ and change shape on every frame in the air. Call animation_workflow_guide before
 (use_case "idle" for idle and breathing loops).
 """
 
-mcp = FastMCP("aseprite", instructions=INSTRUCTIONS)
+mcp = _GuardedFastMCP("aseprite", instructions=INSTRUCTIONS)
 
 __version__ = "0.1.0"
 __author__ = "Divyansh Singh"

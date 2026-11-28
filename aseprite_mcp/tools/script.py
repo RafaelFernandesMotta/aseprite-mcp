@@ -1,9 +1,11 @@
 import os
 from ..core.commands import AsepriteCommand
+from ..core.paths import env_flag
 from .. import mcp
 
+ALLOW_LUA_ENV = "ASEPRITE_MCP_ALLOW_LUA"
 
-@mcp.tool()
+
 async def run_lua_script(script: str, filename: str = "") -> str:
     """Execute arbitrary Aseprite Lua code in batch mode (last resort).
 
@@ -26,12 +28,15 @@ async def run_lua_script(script: str, filename: str = "") -> str:
       coordinates by cel.position before getPixel/putPixel.
 
     WARNING: this executes unrestricted code (including io/os access)
-    on the host running Aseprite. Only pass scripts you trust.
+    on the host running Aseprite. Only pass scripts you trust. The tool
+    is registered only when ASEPRITE_MCP_ALLOW_LUA=1.
 
     Args:
         script: Lua source code to execute
         filename: Optional Aseprite file to open before running
     """
+    if not env_flag(ALLOW_LUA_ENV):
+        return f"run_lua_script is disabled; set {ALLOW_LUA_ENV}=1 to enable it"
     if not script.strip():
         return "Script cannot be empty"
     if filename and not os.path.exists(filename):
@@ -41,3 +46,8 @@ async def run_lua_script(script: str, filename: str = "") -> str:
     if success:
         return output if output.strip() else "Script executed (no output printed)"
     return f"Script failed: {output}"
+
+
+# Lua scripts get full io/os access, so the tool is opt-in.
+if env_flag(ALLOW_LUA_ENV):
+    run_lua_script = mcp.tool()(run_lua_script)

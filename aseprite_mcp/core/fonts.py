@@ -51,6 +51,8 @@ from dataclasses import dataclass, field
 
 from PIL import Image, ImageDraw, ImageFont
 
+from .paths import PathError, resolve_in_root
+
 FONT_DIR = os.path.expanduser("~/.aseprite-mcp/fonts")
 
 _SYSTEM_FONT_DIRS = (
@@ -357,8 +359,16 @@ def load_font(spec: str) -> BitmapFont | TrueTypeFont:
     path: str | None = None
     kind: str | None = None
 
-    if os.path.sep in spec or spec.lower().endswith(_TTF_EXT):
-        expanded = os.path.expanduser(spec)
+    looks_like_path = os.path.sep in spec or "/" in spec
+    if looks_like_path or spec.lower().endswith(_TTF_EXT):
+        # A font given by path is a file read like any other: keep it in the
+        # root. A bare "name.ttf" outside it still resolves by name below.
+        try:
+            expanded = resolve_in_root(os.path.expanduser(spec))
+        except PathError as exc:
+            if looks_like_path:
+                raise FontError(f"Font path rejected: {exc}") from exc
+            expanded = ""
         if os.path.isdir(expanded) and os.path.exists(os.path.join(expanded, "font.json")):
             path, kind = expanded, "bitmap"
         elif os.path.isfile(expanded):
